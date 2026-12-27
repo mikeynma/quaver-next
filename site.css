@@ -1,0 +1,193 @@
+/* QUAVER's page: a sheet of drawing paper that fills with paint. The papers, the pencil and the paints are the game's own. */
+@font-face { font-family: "Quaver Hand"; src: url(fonts/quaver.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Quaver Text"; src: url(fonts/quaver-text-400.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Quaver Text"; src: url(fonts/quaver-text-400i.woff2) format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "Quaver Text"; src: url(fonts/quaver-text-700.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+
+:root {
+  --paper: #ffffdb; --ink: #240024; --pencil: #494949; --graphite: #929292;
+  --soil: #924924; --leaf: #006d49; --blossom: #92246d; --blue: #2424b6; --gold: #ffb624;
+  --paint: var(--leaf);                                   /* what a heading fills with; each sheet picks its own */
+  --drawn: 15rem 1rem 14rem 1rem / 1rem 14rem 1rem 15rem; /* a line drawn by hand never quite meets itself */
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 1.125rem/1.6 "Quaver Text", Georgia, serif; }
+.wrap { max-width: 71rem; margin: 0 auto; padding: 0 1.25rem; }
+.narrow { max-width: 46rem; }
+img, video, canvas { max-width: 100%; height: auto; }
+img[src$=".png"], canvas { image-rendering: pixelated; }
+a { color: var(--blue); text-underline-offset: .15em; }
+a:hover { text-decoration-thickness: .15em; }
+:focus-visible { outline: .2rem solid var(--blossom); outline-offset: .2rem; }
+p, ul, ol { margin: 0 0 1rem; }
+li { margin-bottom: .5rem; }
+code { font-size: .95em; }
+.skip { position: absolute; left: -99rem; top: 0; background: var(--ink); color: var(--paper); padding: .6rem 1rem; z-index: 9; }
+.skip:focus { left: 0; }
+
+h1, h2, h3, .brand, .btn, kbd, .free button { font-family: "Quaver Hand", "Trebuchet MS", sans-serif; font-weight: 400; }
+h1 { font-size: clamp(2rem, 6vw, 3.4rem); line-height: 1.15; margin: 0 0 1rem; }
+h2 { font-size: clamp(1.7rem, 4.6vw, 2.6rem); line-height: 1.25; margin: 0 0 1rem; }
+h3 { font-size: 1.35rem; line-height: 1.3; margin: 0 0 .4rem; }
+
+/* A heading is in pencil until you come to it; then its colour opens out from the middle, as the game's does. */
+.fills { color: var(--paint); }
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  .js .fills { background: linear-gradient(var(--paint), var(--paint)) center / 100% 0 no-repeat, linear-gradient(var(--lead, var(--pencil)), var(--lead, var(--pencil)));
+    -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .js .fills.in { background-size: 100% 100%, auto; transition: background-size .9s linear .15s; }
+}
+@media (forced-colors: active) { .js .fills { background: none; color: CanvasText; } }
+
+.hubbar { background: var(--ink); font-size: .95rem; }
+.hubbar a { display: inline-block; padding: .35rem 0; color: var(--paper); }
+.hubbar :focus-visible { outline-color: var(--gold); }
+.top { position: sticky; top: 0; z-index: 5; background: var(--paper); border-bottom: 2px solid var(--ink); }
+.top .wrap { display: flex; align-items: center; gap: .3rem 1.25rem; flex-wrap: wrap; padding-top: .4rem; padding-bottom: .4rem; }
+.brand { display: inline-flex; align-items: center; gap: .5rem; font-size: 1.5rem; color: var(--ink); text-decoration: none; }
+.top nav { display: flex; flex-wrap: wrap; gap: .1rem 1.1rem; margin-left: auto; }
+.top nav a { color: var(--ink); padding: .25rem 0; }
+.band { display: flex; gap: .3rem; }
+.band span { width: 32px; height: 32px; background: center / contain no-repeat; image-rendering: pixelated; }
+.band .drum { background-image: url(img/drum-grey.png); } .band .harp { background-image: url(img/harp-grey.png); } .band .flute { background-image: url(img/flute-grey.png); }
+.has-drum .band .drum { background-image: url(img/drum.png); } .has-harp .band .harp { background-image: url(img/harp.png); } .has-flute .band .flute { background-image: url(img/flute.png); }
+
+/* The top: the drawing, and the three who bring its colours back */
+.hero { background: var(--sky, var(--paper)); overflow: hidden; padding-top: 2.5rem; border-bottom: 3px solid var(--ink); }
+.hero .wrap { display: grid; gap: 1.5rem 3rem; align-items: center; }
+.hero h1 { margin: 0; }
+.hero .logo { display: block; width: 590px; }
+.hero .lead { font-size: 1.35rem; line-height: 1.45; margin-bottom: .8rem; }
+.soon { font-weight: 700; margin: 0; }
+.free { margin: 1.6rem auto 0; text-align: center; padding: 0 1rem; }
+.free p { margin: 0 0 .5rem; }
+.free button { font-size: 1.2rem; color: var(--ink); background: var(--paper); border: 3px solid var(--ink); border-radius: var(--drawn); padding: .35rem 1.1rem .35rem .8rem; margin: 0 .25rem .5rem; cursor: pointer; }
+.free button:hover { background: #fff; }
+.free button[aria-pressed="true"] { background: var(--gold); }
+.free .sound { margin: 0; }
+.free .tune { font-size: 1rem; border-color: transparent; background: none; text-decoration: underline; text-underline-offset: .25em; }
+.free .tune:hover { background: var(--paper); }
+.free .tune[hidden] { display: none; }
+.free button img { vertical-align: middle; margin-right: .5rem; }
+.scene { position: relative; height: 384px; margin-top: 1rem; }
+.scene canvas, .scene img { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: 1824px; height: 384px; max-width: none; }
+@media (min-width: 1824px) { .scene { height: 576px; } .scene canvas, .scene img { width: 2736px; height: 576px; } }
+.js .scene img { display: none; } .js .scene img.keep { display: block; }
+html:not(.js) .free, html:not(.js) .paint-it { display: none; }
+
+section { scroll-margin-top: 4rem; }
+.sheet { padding: 3rem 0; }
+.level.sheet { padding: 4rem 0; }
+.two { display: grid; gap: 2rem 3rem; align-items: center; }
+figure { margin: 0; }
+figcaption, .shot span, small { font-size: 1rem; }
+.shot { display: block; color: inherit; text-decoration: none; }
+.shot img, .video video { display: block; width: 100%; border: 3px solid var(--ink); border-radius: .3rem; background: var(--paper); }
+.video video { height: auto; aspect-ratio: 5 / 4; image-rendering: auto; }
+.shot span, figcaption { display: block; margin-top: .45rem; }
+.shot:hover span { text-decoration: underline; }
+
+/* What each one brings: a line of sprites and what they are */
+.bring, .folk { list-style: none; padding: 0; }
+.bring li, .folk li { display: grid; grid-template-columns: 3.5rem 1fr; gap: 0 .9rem; align-items: start; margin-bottom: 1rem; }
+.bring img, .folk img { justify-self: center; margin-top: .3rem; }
+.bring li:nth-child(1) b { color: var(--leaf); } .bring li:nth-child(2) b { color: var(--blossom); } .bring li:nth-child(3) b { color: var(--soil); }
+
+/* The levels: each on its own paper */
+.level .two > div:first-child p:last-child { margin-bottom: 0; }
+.meadow { --paint: var(--leaf); }
+.hollow { --paper: #000049; --ink: #dbdbff; --paint: #ff9249; --lead: #dbdbff; --pencil: #b6b6db; background: var(--paper); color: var(--ink); }
+.hollow :focus-visible { outline-color: var(--gold); }
+.ridge { --paper: #b6dbdb; --paint: #2424b6; --lead: #922400; background: var(--paper); }
+.hollow .shot img, .hollow .pair { border-color: #6d6db6; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+.js .pair { display: block; position: relative; border: 3px solid var(--ink); border-radius: .3rem; overflow: hidden; }
+.js .pair .shot img { border: 0; border-radius: 0; }
+.js .pair .shot span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.js .pair .paint { position: absolute; inset: 0; clip-path: inset(50% 0 50% 0); visibility: hidden; transition: clip-path 1.3s linear, visibility 0s 1.3s; }
+.js .pair.in .paint { clip-path: inset(0); visibility: visible; transition: clip-path 1.3s linear, visibility 0s; }
+.js .pair.in .pencil { visibility: hidden; transition: visibility 0s 1.3s; }
+.paint-it { font: 1.1rem "Quaver Hand", sans-serif; margin-top: .8rem; color: var(--ink); background: var(--paper); border: 2px solid var(--ink); border-radius: var(--drawn); padding: .3rem 1.1rem; cursor: pointer; }
+.paint-it:hover { text-decoration: underline; }
+
+/* The keys, drawn as the game draws them */
+.keys { border-collapse: collapse; width: 100%; margin-bottom: 1.2rem; }
+.keys th, .keys td { text-align: left; vertical-align: top; padding: .55rem .8rem .55rem 0; border-bottom: 2px solid #dbdbb6; font-weight: 400; }
+.keys thead th { font-weight: 700; }
+kbd { display: inline-block; font-size: 1.05rem; line-height: 1.2; padding: .15rem .5rem; margin: .05rem .05rem; background: #fff; color: var(--ink); border: 2px solid var(--ink); border-bottom-width: 4px; border-radius: .45rem; }
+
+.sheet h3:not(.card h3) { margin-top: 2rem; margin-bottom: .8rem; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1.5rem; list-style: none; padding: 0; margin: 0; }
+.gallery li { margin: 0; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.5rem; margin-top: 1.5rem; }
+.card { display: block; color: var(--ink); text-decoration: none; background: #fff; border: 3px solid var(--ink); border-radius: var(--drawn); padding: 1.4rem 1.6rem 1.2rem; }
+.card:hover h3 { text-decoration: underline; }
+.card h3 { color: var(--blue); }
+.card p { margin: 0; }
+.btn { display: inline-block; font-size: 1.25rem; color: var(--paper); background: var(--ink); border: 3px solid var(--ink); border-radius: var(--drawn); padding: .5rem 1.5rem; text-decoration: none; }
+.btn:hover { background: var(--blossom); }
+.log h3 { margin-top: 1.5rem; }
+
+/* The foot of the page is ground: pencil until you reach it */
+.ground { position: relative; height: 144px; margin-top: 2rem; background: url(img/ground-pencil.png) center 0 / 160px 144px repeat-x; image-rendering: pixelated; }
+.ground::after { content: ""; position: absolute; inset: 0; background: url(img/ground.png) center 0 / 160px 144px repeat-x; image-rendering: pixelated; }
+.js .ground::after { clip-path: inset(50% 0 50% 0); }
+.js .ground.in::after { clip-path: inset(0); transition: clip-path .6s linear .2s; }
+.ground img { position: absolute; left: 50%; bottom: 141px; margin-left: -32px; }
+.foot { background: #240024; color: #ffffdb; padding: 2rem 0; }
+.foot a { color: #ffdb92; }
+.foot :focus-visible { outline-color: var(--gold); }
+.foot p:last-child { margin: 0; }
+
+/* The articles */
+.article { padding: 2.5rem 0 1rem; }
+.article .wrap { max-width: 50rem; }
+.article h2 { margin-top: 2.5rem; color: var(--leaf); }
+.article .lead { font-size: 1.3rem; line-height: 1.5; }
+.back { display: inline-block; margin-bottom: 1rem; }
+.wide { margin: 1.5rem 0; }
+@media (min-width: 66rem) { .wide { margin-left: -7rem; margin-right: -7rem; } }
+.row { display: grid; gap: 1rem; margin-top: 1.5rem; margin-bottom: 1.5rem; }
+.code { margin: 1.5rem 0; }
+.code figcaption { margin: 0 0 .5rem; font-weight: 700; }
+.code pre { margin: 0; overflow-x: auto; background: #240024; color: #ffffdb; border-radius: .4rem; padding: 1.1rem 1.2rem; font: .92rem/1.55 ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace; tab-size: 4; }
+.code code { font: inherit; }
+.code .c { color: #b6dbb6; } .code .l { color: #ffb66d; }
+.facts { border: 3px solid var(--ink); border-radius: var(--drawn); background: #fff; padding: 1rem 1.6rem; margin: 1.5rem 0; }
+.facts p { margin: 0; }
+.ramp { border-collapse: collapse; margin: 1rem 0; width: 100%; }
+.ramp caption { text-align: left; margin-bottom: .4rem; }
+.row figure img { display: block; width: 100%; border: 3px solid var(--ink); border-radius: .3rem; }
+html:not(.js) .band { display: none; }
+.ramp th { text-align: left; font-weight: 700; padding: .2rem .6rem .2rem 0; white-space: nowrap; }
+.ramp td { width: 7%; height: 2.6rem; border: 2px solid var(--ink); }
+
+.lightbox { border: 0; padding: 0; margin: auto; width: 100vw; height: 100dvh; max-width: none; max-height: none; background: rgba(36, 0, 36, .96); color: #ffffdb; }
+.lightbox[open] { display: grid; place-items: center; }
+.lightbox figure { text-align: center; padding: 3.5rem 1rem 1rem; }
+.lightbox img { max-width: 94vw; max-height: 78dvh; object-fit: contain; }
+.lightbox img.big { width: min(94vw, 97dvh, 1280px); }
+.lightbox button { position: absolute; font: 2rem/1 "Quaver Text", serif; width: 3rem; height: 3rem; color: #240024; background: #ffffdb; border: 0; border-radius: .5rem; cursor: pointer; }
+.lightbox button:focus-visible { outline-color: var(--gold); }
+.lb-close { top: .6rem; right: .6rem; } .lb-prev { left: .6rem; top: 50%; } .lb-next { right: .6rem; top: 50%; }
+
+@media (min-width: 54rem) {
+  .hero .wrap { grid-template-columns: 590px 1fr; }
+  .two { grid-template-columns: 1fr 1fr; }
+  .two.wider { grid-template-columns: 5fr 6fr; }
+  .flip > :first-child { order: 2; }
+  .row { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; }
+}
+@media (max-width: 40rem) {
+  .top { position: static; } .top nav { margin-left: 0; width: 100%; order: 3; } .band { margin-left: auto; }
+  section { scroll-margin-top: 0; }
+  .sheet { padding: 2.75rem 0; } .hero { padding-top: 1.5rem; }
+  .hero .logo { width: 295px; }
+  .lb-prev, .lb-next { top: auto; bottom: 1rem; }
+  .pair { grid-template-columns: 1fr; }
+  .free button { font-size: 1.1rem; padding: .3rem .55rem .3rem .4rem; margin: 0 .15rem .4rem; }
+  .free button img { margin-right: .25rem; }
+  .free { padding: 0; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition: none !important; } }

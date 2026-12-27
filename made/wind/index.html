@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wind you can see coming: how Quaver was made</title>
+<meta name="description" content="A gust of wind for a platform game on the ZX Spectrum Next. It keeps time with the tune, shows itself half a bar early, and never blows if it couldn’t warn you. With the Z80N code.">
+<meta property="og:title" content="Wind you can see coming: how Quaver was made">
+<meta property="og:description" content="A gust of wind for a platform game on the ZX Spectrum Next. It keeps time with the tune, shows itself half a bar early, and never blows if it couldn’t warn you. With the Z80N code.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://mikeynma.github.io/quaver-next/made/wind/">
+<meta property="og:image" content="https://mikeynma.github.io/quaver-next/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="canonical" href="https://mikeynma.github.io/quaver-next/made/wind/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://mikeynma.github.io/quaver-next/share.png">
+<meta name="theme-color" content="#ffffdb">
+<link rel="icon" href="../../favicon-32.png" type="image/png">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="preload" href="../../fonts/quaver.woff2" as="font" type="font/woff2" crossorigin>
+<script>document.documentElement.classList.add('js')</script>
+<link rel="stylesheet" href="../../site.css">
+<script src="/count.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<div class="hubbar"><div class="wrap"><a href="https://mikeynma.github.io/next/">&larr; All ZX Spectrum Next games and demos</a></div></div>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../../"><img src="../../favicon-32.png" width="32" height="32" alt=""><span>Quaver</span></a>
+    <nav aria-label="Pages"><a href="../../#play">The game</a><a href="../../#made">How it’s made</a><a href="../../#changes">News</a></nav>
+  </div>
+</header>
+<main id="main" class="article">
+<div class="wrap">
+<a class="back" href="../../#made">&lsaquo; How this was made</a>
+
+<h1>Wind you can see coming</h1>
+<p class="lead">Wind in a platform game is usually a nuisance. It shoves you, you fall off, you blame the game. On Whistling Ridge we wanted wind you’d wait for, the way you wait for a lift.</p>
+
+<h2>It keeps time</h2>
+<p>The whole game runs on the beat, so the wind does too. The tune’s bars are 96 frames long. The wind blows through every second one and rests in the others. After a few bars you know when it’s coming without counting.</p>
+<p>It also tells you. Halfway through the calm bar the white tufts of grass bend over, one after another, the way it’s about to blow. In the last quarter of that bar the first leaves go past. Then it pushes.</p>
+<div class="wide row">
+<a class="shot" href="../../shots/wind-1.png" data-caption="Calm. The white tufts stand up."><img src="../../shots/wind-1.png" width="640" height="512" loading="lazy" alt="Quaver on a cliff edge, the white tufts of grass near him upright"><span>Calm. The white tufts stand up.</span></a>
+<a class="shot" href="../../shots/wind-2.png" data-caption="Half a bar to go: they lean."><img src="../../shots/wind-2.png" width="640" height="512" loading="lazy" alt="The same place, the tufts of grass bent over to the right"><span>Half a bar to go: they lean.</span></a>
+<a class="shot" href="../../shots/wind-3.png" data-caption="Leaves in the air: now it blows."><img src="../../shots/wind-3.png" width="640" height="512" loading="lazy" alt="The same place with brown leaves streaming across the sky"><span>Leaves in the air: now it blows.</span></a>
+</div>
+<p>One rule sits on top of all that: <b>a gust that couldn’t warn you doesn’t come.</b> If you’ve just been put back at a tuning fork, or paused, the warning may have been cut short. The code counts how many frames of warning were really shown. Fewer than 24, and the wind skips that turn.</p>
+<figure class="code"><figcaption>When it blows. Once a frame, before the hero moves (the first part of the routine)</figcaption><pre tabindex="0" aria-label="Z80N code"><code>WIND_SHOWS  EQU 48              <span class="c">; the frame of the calm bar it shows from</span>
+WIND_TOLD   EQU 24              <span class="c">; how long it must have shown, or no wind</span>
+GUST_IN     EQU 8               <span class="c">; frames it takes to come up, at half strength,</span>
+GUST_OUT    EQU 88              <span class="c">; and the frame of its bar it dies down from</span>
+
+<span class="c">; mu_bar, mu_frame = the tune's clock: which bar, and 0 to 95 in it.</span>
+<span class="c">; -&gt; wind_hard: 0, 1 (coming up, dying down) or 2.</span>
+<span class="c">;    wind_soon: 1 to 48 in the half bar before, else 0.</span>
+<span class="c">; Clobbers AF, BC, E, HL.</span>
+    ld bc, 2                    <span class="c">; B = wind_soon, C = wind_hard</span>
+    ld a, (race)
+    or a
+    jr nz, .set                 <span class="c">; in the race home it never stops</span>
+    ld hl, wind_told
+    ld a, (mu_bar)
+    rra                         <span class="c">; every second bar</span>
+    ld a, (mu_frame)
+    jr c, .gust
+    ld c, b                     <span class="c">; a calm bar</span>
+    sub WIND_SHOWS - 1
+    jr z, .calm
+    jr c, .calm
+    ld e, a                     <span class="c">; E = 1 to 48: how long it has been showing</span>
+    ld a, (hl)
+    or a
+    jr nz, .shows
+    ld a, e                     <span class="c">; not begun, and too late to begin?</span>
+    cp 48 + 2 - WIND_TOLD
+    jr nc, .calm
+<span class="l">.shows:</span>
+    ld b, e
+    inc (hl)                    <span class="c">; one more frame of warning given</span>
+    jr .set
+<span class="l">.calm:</span>
+    ld (hl), c
+    jr .set
+<span class="l">.gust:</span>
+    ld e, a
+    ld a, (hl)                  <span class="c">; was there warning enough?</span>
+    cp WIND_TOLD
+    ld a, e
+    jr nc, .told
+    ld c, b                     <span class="c">; no: no wind</span>
+    jr .set
+<span class="l">.told:</span>
+    cp GUST_IN
+    jr c, .half
+    cp GUST_OUT
+    jr c, .set
+<span class="l">.half:</span>
+    dec c
+<span class="l">.set:</span>
+    ld (wind_hard), bc          <span class="c">; both at once: wind_soon is the next byte</span></code></pre></figure>
+
+<h2>What it does to you</h2>
+<p>In the air, you get all of it: one pixel a frame, which carries a jump a good deal further. Running, you get half. Standing still, none, because being slid off a ledge while you think is no fun at all.</p>
+<p>And if you hold down to drop as a bell, it does nothing to you. A brass bell doesn’t care. That gives you a way out when the wind is wrong, and the level has a place that needs it.</p>
+<figure class="code"><figcaption>What the wind adds to his speed</figcaption><pre tabindex="0" aria-label="Z80N code"><code><span class="c">; DE = his speed across, signed, in 256ths of a pixel a frame</span>
+<span class="c">; -&gt; DE with the wind in it. Called when gust isn't 0.</span>
+<span class="c">; gust = what it does to him in the air: 256, -256, or half that.</span>
+<span class="c">; Clobbers AF, BC, HL.</span>
+<span class="l">wind_push:</span>
+    ld a, (keys)
+    bit K_DOWN, a               <span class="c">; DOWN: he is a bell</span>
+    ret nz
+    ld a, (pound)               <span class="c">; and still one until he lands</span>
+    or a
+    ret nz
+    ld a, (sliding)             <span class="c">; sitting on a slide</span>
+    dec a
+    ret z
+    ld hl, (gust)
+    ld a, (ground)
+    or a
+    jr z, .air
+    ld a, d
+    or e
+    ret z                       <span class="c">; he stands: nothing</span>
+    sra h                       <span class="c">; he runs: half</span>
+    rr l
+<span class="l">.air:</span>
+    add hl, de
+    ex de, hl
+    ret</code></pre></figure>
+<p>The result is used for this frame’s move and then thrown away. His own speed stays as it was. Add the wind to the speed itself and it builds up, and he’s still sailing sideways long after the leaves have gone.</p>
+
+<h2>The first gap is safe</h2>
+<p>The first gap that needs the wind has nothing nasty under it. Miss it and you walk back and try again. By the time there’s a long drop below you, you’ve ridden the wind a few times and had it in your face once, on firm ground.</p>
+<p>We also check, at every build, that the level <b>can’t</b> be finished with the wind turned off. If it could, the wind would only be weather. How that works is in <a href="../can-it-be-finished/">Can it be finished?</a></p>
+
+<h2>If you try it</h2>
+<ul>
+<li><b>Leaves in the air should always mean it’s blowing.</b> Ours used to drift on through the calm, which told you the opposite. Now they hurry off the screen as soon as it drops or you step indoors.</li>
+<li><b>One clock at a time.</b> We have bars that come and go on the beat as well. The build refuses to put one where the wind blows.</li>
+<li><b>Think about the race.</b> On the way home the tune is faster, and waiting for a gust with a clock running would be cruel. So it blows all the time, and it’s behind you.</li>
+<li><b>Put it where you can’t miss it.</b> Grass that never leans grows only where the wind never blows, so a tuft tells you something even in a calm.</li>
+</ul>
+<div class="facts"><p><b>Checked in:</b> JNEXT at 50 and 60 Hz, MAME as a 1MB Next, and played in CSpect. <b>Not yet on a real Next.</b></p></div>
+
+<div class="facts"><p><b>Yours to use.</b> The code on this page is under the MIT licence: copyright 2026 mikeynma, use it, change it, share it, keep this notice. The game itself, its art, music and words are all rights reserved.</p></div>
+<p>Next: <a href="../pencil-to-paint/">Pencil to paint</a>, <a href="../can-it-be-finished/">Can it be finished?</a>, or <a href="../../">back to the game</a>.</p>
+</div>
+</main>
+<div class="ground" aria-hidden="true"><img src="../../img/hero.png" width="64" height="64" alt=""></div>
+<footer class="foot"><div class="wrap"><p>QUAVER is a game in the making for the ZX Spectrum Next. <a href="https://mikeynma.github.io/">More games for the Next</a>.</p></div></footer>
+<dialog class="lightbox" aria-label="Picture">
+  <figure><img alt=""><figcaption></figcaption></figure>
+  <button class="lb-prev" type="button" aria-label="Previous picture">&lsaquo;</button>
+  <button class="lb-next" type="button" aria-label="Next picture">&rsaquo;</button>
+  <button class="lb-close" type="button" aria-label="Close" autofocus>&times;</button>
+</dialog>
+<script src="../../site.js"></script>
+</body>
+</html>

@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pencil to paint: how Quaver was made</title>
+<meta name="description" content="How a pencil drawing turns into a painting on the ZX Spectrum Next while the game runs, without redrawing a pixel: two palette entries a shade, two palettes a layer, and a Copper list. With the Z80N code.">
+<meta property="og:title" content="Pencil to paint: how Quaver was made">
+<meta property="og:description" content="How a pencil drawing turns into a painting on the ZX Spectrum Next while the game runs, without redrawing a pixel: two palette entries a shade, two palettes a layer, and a Copper list. With the Z80N code.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://mikeynma.github.io/quaver-next/made/pencil-to-paint/">
+<meta property="og:image" content="https://mikeynma.github.io/quaver-next/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="canonical" href="https://mikeynma.github.io/quaver-next/made/pencil-to-paint/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://mikeynma.github.io/quaver-next/share.png">
+<meta name="theme-color" content="#ffffdb">
+<link rel="icon" href="../../favicon-32.png" type="image/png">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="preload" href="../../fonts/quaver.woff2" as="font" type="font/woff2" crossorigin>
+<script>document.documentElement.classList.add('js')</script>
+<link rel="stylesheet" href="../../site.css">
+<script src="/count.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<div class="hubbar"><div class="wrap"><a href="https://mikeynma.github.io/next/">&larr; All ZX Spectrum Next games and demos</a></div></div>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../../"><img src="../../favicon-32.png" width="32" height="32" alt=""><span>Quaver</span></a>
+    <nav aria-label="Pages"><a href="../../#play">The game</a><a href="../../#made">How it’s made</a><a href="../../#changes">News</a></nav>
+  </div>
+</header>
+<main id="main" class="article">
+<div class="wrap">
+<a class="back" href="../../#made">&lsaquo; How this was made</a>
+
+<h1>Pencil to paint</h1>
+<p class="lead">Free the drum and the meadow turns green, from where you’re standing outwards, while everything carries on moving. The machine doesn’t draw anything to do it. The colours were in the drawing all along.</p>
+<div class="wide row">
+<a class="shot" href="../../shots/opening-1.png" data-caption="The cage has just opened."><img src="../../shots/opening-1.png" width="640" height="512" loading="lazy" alt="A pencil meadow with a thin band of colour starting across the middle"><span>The cage has just opened.</span></a>
+<a class="shot" href="../../shots/opening-2.png" data-caption="Six frames later."><img src="../../shots/opening-2.png" width="640" height="512" loading="lazy" alt="The band of colour has grown to cover the grass and the tree trunk"><span>Six frames later.</span></a>
+<a class="shot" href="../../shots/opening-3.png" data-caption="And six more."><img src="../../shots/opening-3.png" width="640" height="512" loading="lazy" alt="The band now covers the ground and half of the tree"><span>And six more.</span></a>
+</div>
+
+<h2>Two entries for every shade</h2>
+<p>The world is on Layer 2, 320 by 256, with 256 colours. Each material in it (leaves, soil, ivory, bark) has a ramp of up to six shades. That’s ordinary enough. The trick is that every shade gets <b>two</b> palette entries, a plain one and a hatch one.</p>
+<p>When the picture is made, on a PC, any pixel that falls on a slanting line uses the hatch entry, and the rest use the plain one. Dark shades get lines both ways, light ones hardly any. In paint, the two entries hold the same colour, so the lines can’t be seen. In pencil, plain is paper and hatch is grey, so the lines are all you see.</p>
+<table class="ramp"><caption>The leaves’ twelve palette entries: six shades, dark to light, two entries each.</caption><tr><th scope="row">In pencil</th><td style="background:#dbdbb6"></td><td style="background:#929292"></td><td style="background:#dbdbb6"></td><td style="background:#929292"></td><td style="background:#ffffdb"></td><td style="background:#929292"></td><td style="background:#ffffdb"></td><td style="background:#b6b6b6"></td><td style="background:#ffffdb"></td><td style="background:#b6b6b6"></td><td style="background:#ffffdb"></td><td style="background:#b6b6b6"></td></tr><tr><th scope="row">In paint</th><td style="background:#002449"></td><td style="background:#002449"></td><td style="background:#004949"></td><td style="background:#004949"></td><td style="background:#246d49"></td><td style="background:#246d49"></td><td style="background:#499249"></td><td style="background:#499249"></td><td style="background:#92b649"></td><td style="background:#92b649"></td><td style="background:#dbff6d"></td><td style="background:#dbff6d"></td></tr></table>
+<div class="row">
+<figure><img src="../../img/tile-pencil.png" width="512" height="384" alt="A close look at the edge of a tree in pencil: grey dots along slanting lines on cream"><figcaption>64 by 48 pixels, in one set of colours…</figcaption></figure>
+<figure><img src="../../img/tile.png" width="512" height="384" alt="The same pixels in paint: dark green leaves, a brass horn and lilac hills, no lines to be seen"><figcaption>…and the same pixels in another.</figcaption></figure>
+</div>
+<figure class="code"><figcaption>What colour a shade is in the pencil drawing (trimmed: a few materials have rules of their own)</figcaption><pre tabindex="0" aria-label="Python code"><code><span class="c"># ramp: the shades of one material, dark to light, as (r, g, b), 0 to 7 each.</span>
+<span class="c"># step: which shade. hatch: is it that shade's second entry?</span>
+PAPER = (7, 7, 6)
+
+<span class="l">def sketch</span>(ramp, step, hatch, name):
+    f = (step + .5) / len(ramp)             <span class="c"># how light, 0 to 1</span>
+    if name == 'ink':                       <span class="c"># outlines are pencil too</span>
+        return (2, 2, 2)
+    if name == 'sky':
+        return PAPER
+    if hatch:                               <span class="c"># a line: darker in the shade</span>
+        return (4, 4, 4) if f &lt; .5 else (5, 5, 5)
+    return (6, 6, 5) if f &lt; .3 else PAPER   <span class="c"># and what is between the lines</span></code></pre></figure>
+<p>The other two levels do the same with different paper. In Hollow Hill the plain entries are night blue and the hatch is chalk. There, light is drawn and shade is left alone. On Whistling Ridge the shade is red chalk and the brightest parts are white.</p>
+
+<h2>Eight sets</h2>
+<p>There are three instruments and you can free them in any order, so there are eight ways the world can look. Every material belongs to one instrument. A set is made by asking, for each material, whether its instrument is free: if so it gets its ramp, if not it gets the function above. A set takes 1K, and all eight fit in one 8K page.</p>
+
+<h2>Two palettes each</h2>
+<p>Layer 2 has two palettes and shows one of them. So does the tilemap, where the hills are. While you play, one is on show and the other is idle. Freeing an instrument loads the new set into the idle one, and nothing changes on the screen yet.</p>
+<figure class="code"><figcaption>Load a set into the palettes that aren’t showing (trimmed: the race home has a sunset version as well)</figcaption><pre tabindex="0" aria-label="Z80N code"><code><span class="c">; A = the free instruments: bit 0 drum, 1 harp, 2 flute.</span>
+<span class="c">; pal_now = the set that shows, 0 or 1.</span>
+<span class="c">; A set is 1K: Layer 2's 256 colours, then the tilemap's 48, two bytes each.</span>
+<span class="c">; Clobbers AF, BC, HL, and what is in slot 2. Keeps DE, IX, IY.</span>
+<span class="l">pal_load:</span>
+    nextreg $52, PAL_PAGE       <span class="c">; the eight sets, at $4000</span>
+    add a, a
+    add a, a
+    add a, $40
+    ld h, a                     <span class="c">; HL = this one</span>
+    ld l, 0
+    ld a, (pal_now)
+    call pal_shown
+    ld c, a                     <span class="c">; C = $43's bits for what shows now</span>
+    ld a, (pal_now)
+    or a
+    ld a, %01010000             <span class="c">; write to Layer 2's second palette</span>
+    jr z, .l2
+    ld a, %00010000             <span class="c">; or its first</span>
+<span class="l">.l2:</span>
+    or c                        <span class="c">; (and go on showing the same one)</span>
+    nextreg $43, a
+    nextreg $40, 0              <span class="c">; from colour 0</span>
+    push af
+    call pal_256
+    pop af
+    add a, %00100000            <span class="c">; the tilemap's palette of the same number</span>
+    nextreg $43, a
+    nextreg $40, 0
+    ld b, 48
+    call pal_256.c
+    ld a, c
+    nextreg $43, a
+    ret
+
+<span class="l">pal_256:</span>
+    ld b, 0                     <span class="c">; 256 of them; or B, from .c</span>
+<span class="l">.c:</span> ld a, (hl)
+    inc hl
+    nextreg $44, a              <span class="c">; RRRGGGBB</span>
+    ld a, (hl)
+    inc hl
+    nextreg $44, a              <span class="c">; and blue's lowest bit</span>
+    djnz .c
+    ret
+
+<span class="c">; A = a set, 0 or 1 -&gt; A = the bits of $43 that show it on Layer 2.</span>
+<span class="c">; Keeps the rest.</span>
+<span class="l">pal_shown:</span>
+    or a
+    ret z
+    ld a, %00000100
+    ret</code></pre></figure>
+
+<h2>Opening out</h2>
+<p>Now the Copper. It changes registers when the beam reaches a line, so the screen can have the old palettes at the top, the new ones across the middle, and the old ones again below. Two numbers say where the middle starts and ends. Every frame they move apart by four lines each way, and in about a second the whole screen is new. Then the two palettes swap jobs.</p>
+<figure class="code"><figcaption>One step of it, once a frame (trimmed: ours also looks for another one freed meanwhile)</figcaption><pre tabindex="0" aria-label="Z80N code"><code><span class="c">; The new colours show from line bloom0 to bloom1 - 1.</span>
+<span class="c">; Move both on, until that is everything. Clobbers AF.</span>
+<span class="l">bloom_step:</span>
+    ld a, (bloom)               <span class="c">; is one opening out?</span>
+    or a
+    ret z
+    ld a, (bloom0)
+    sub 4
+    jr c, .top
+    cp 32                       <span class="c">; the top 32 lines come in one go (see below)</span>
+    jr nc, .up
+<span class="l">.top:</span>
+    xor a
+<span class="l">.up:</span>
+    ld (bloom0), a
+    ld a, (bloom1)
+    add a, 4
+    jr c, .foot
+    cp 252
+    jr c, .down
+<span class="l">.foot:</span>
+    ld a, 255
+<span class="l">.down:</span>
+    ld (bloom1), a
+    inc a
+    ret nz                      <span class="c">; not at the foot yet</span>
+    ld a, (bloom0)
+    or a
+    ret nz                      <span class="c">; nor at the top</span>
+    ld (bloom), a               <span class="c">; done: the new set is the set</span>
+    ld a, (pal_now)
+    xor 1
+    ld (pal_now), a
+    ret</code></pre></figure>
+<figure class="code"><figcaption>What goes in the Copper’s list at each of the two lines</figcaption><pre tabindex="0" aria-label="Z80N code"><code><span class="c">; HL = the next place in the list, C = the line, less 32,</span>
+<span class="c">; A = the set to show from there on, 0 or 1.</span>
+<span class="c">; Clobbers AF, DE. HL moves on.</span>
+    ld (hl), $80                <span class="c">; WAIT for line C</span>
+    inc hl
+    ld (hl), c
+    inc hl
+    call .regs
+    ld (hl), $43                <span class="c">; MOVE: Layer 2's palette</span>
+    inc hl
+    ld (hl), e
+    inc hl
+    ld (hl), $6B                <span class="c">; MOVE: the tilemap's</span>
+    inc hl
+    ld (hl), d
+    inc hl
+    ret
+<span class="l">.regs:</span>
+    ld de, TM_ON &lt;&lt; 8           <span class="c">; TM_ON is what $6B holds anyway</span>
+    or a
+    ret z
+    ld de, (TM_ON | %00010000) &lt;&lt; 8 | %00000100
+    ret</code></pre></figure>
+<p>The same list also moves the hills at different speeds, so the two jobs are sorted by line as it’s written. It’s written fresh every frame and sent while the beam is off the picture.</p>
+
+<h2>If you try it</h2>
+<ul>
+<li><b>Register $43 does two jobs.</b> It picks the palette you’re writing to and the one that’s showing. Forget the second while you load the first, and the whole screen can change at once. That’s what the <code>or c</code> is for.</li>
+<li><b>The Copper’s line 0 isn’t the top of a 320 by 256 picture.</b> It’s 32 lines down. The lines above it belong to the end of the count, which is why ours change all at once.</li>
+<li><b>Let some things stay in colour.</b> Our sprites have their own palette and never change, so you, the notes and anything that bites are easy to see on a grey page.</li>
+<li><b>If the hills are on the tilemap,</b> make their hatching repeat every few pixels. A hand-drawn wobble makes every tile different, and you run out.</li>
+<li><b>Two entries a shade is half your colours.</b> We have 238 in use on Layer 2, for 28 materials.</li>
+</ul>
+<div class="facts"><p><b>Checked in:</b> JNEXT at 50 and 60 Hz, MAME as a 1MB Next, and played in CSpect. <b>Not yet on a real Next.</b></p></div>
+
+<div class="facts"><p><b>Yours to use.</b> The code on this page is under the MIT licence: copyright 2026 mikeynma, use it, change it, share it, keep this notice. The game itself, its art, music and words are all rights reserved.</p></div>
+<p>Next: <a href="../wind/">Wind you can see coming</a>, <a href="../can-it-be-finished/">Can it be finished?</a>, or <a href="../../">back to the game</a>.</p>
+</div>
+</main>
+<div class="ground" aria-hidden="true"><img src="../../img/hero.png" width="64" height="64" alt=""></div>
+<footer class="foot"><div class="wrap"><p>QUAVER is a game in the making for the ZX Spectrum Next. <a href="https://mikeynma.github.io/">More games for the Next</a>.</p></div></footer>
+<dialog class="lightbox" aria-label="Picture">
+  <figure><img alt=""><figcaption></figcaption></figure>
+  <button class="lb-prev" type="button" aria-label="Previous picture">&lsaquo;</button>
+  <button class="lb-next" type="button" aria-label="Next picture">&rsaquo;</button>
+  <button class="lb-close" type="button" aria-label="Close" autofocus>&times;</button>
+</dialog>
+<script src="../../site.js"></script>
+</body>
+</html>

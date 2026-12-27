@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Can it be finished? How Quaver was made</title>
+<meta name="description" content="Every build of Quaver proves its levels can be played to the end: a search in Python that follows the game’s own movement rules, frame by frame, and tries every place it can reach. With the code.">
+<meta property="og:title" content="Can it be finished? How Quaver was made">
+<meta property="og:description" content="Every build of Quaver proves its levels can be played to the end: a search in Python that follows the game’s own movement rules, frame by frame, and tries every place it can reach. With the code.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://mikeynma.github.io/quaver-next/made/can-it-be-finished/">
+<meta property="og:image" content="https://mikeynma.github.io/quaver-next/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="canonical" href="https://mikeynma.github.io/quaver-next/made/can-it-be-finished/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://mikeynma.github.io/quaver-next/share.png">
+<meta name="theme-color" content="#ffffdb">
+<link rel="icon" href="../../favicon-32.png" type="image/png">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="preload" href="../../fonts/quaver.woff2" as="font" type="font/woff2" crossorigin>
+<script>document.documentElement.classList.add('js')</script>
+<link rel="stylesheet" href="../../site.css">
+<script src="/count.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<div class="hubbar"><div class="wrap"><a href="https://mikeynma.github.io/next/">&larr; All ZX Spectrum Next games and demos</a></div></div>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../../"><img src="../../favicon-32.png" width="32" height="32" alt=""><span>Quaver</span></a>
+    <nav aria-label="Pages"><a href="../../#play">The game</a><a href="../../#made">How it’s made</a><a href="../../#changes">News</a></nav>
+  </div>
+</header>
+<main id="main" class="article">
+<div class="wrap">
+<a class="back" href="../../#made">&lsaquo; How this was made</a>
+
+<h1>Can it be finished?</h1>
+<p class="lead">Move one ledge up by one square and a platform level can become impossible. You might not find out for a week. So we wrote something that finds out before the game is even built.</p>
+
+<h2>Play it by the rules</h2>
+<p>It’s a Python script with the game’s movement in it: the same whole numbers, in the same order, one frame at a time. Running, jumping, bouncing, sliding, the bars that come and go, the wind. It doesn’t copy the numbers. It reads them out of the assembly, so changing how high he jumps changes the proof too.</p>
+<figure class="code"><figcaption>The numbers come from the game’s own source</figcaption><pre tabindex="0" aria-label="Python code"><code>src = ''.join((Path('src') / n).read_text() for n in ('logic.asm', 'wind.asm'))
+num = lambda n: int(re.search(rf'^{n}\s+EQU\s+(-?\d+)', src, re.M)[1])
+RUN, JUMP, GRAV, FALL = (num(n) for n in 'RUN JUMP GRAV FALL'.split())</code></pre></figure>
+<p>From the start of the level it tries 49 ways of pressing the keys: a short hop, a long jump, run and stop, turn round in the air, drop as a bell. Every place he lands is a new place to try them all from. It goes on until nothing new turns up.</p>
+<div class="wide"><a class="shot" href="../../shots/reach-meadow.png" data-caption="Part of Low Meadow. Painted is everywhere he can be. Pencil is where he can’t."><img src="../../shots/reach-meadow.png" width="1664" height="640" loading="lazy" alt="A stretch of the meadow: the air he can jump through is painted blue with full-colour trees and ledges in it, and the ground and the sky above are still in pencil"><span>Part of Low Meadow. Painted is everywhere he can be. Pencil is where he can’t.</span></a></div>
+<p>In Low Meadow, playing with everything he can do, it finds about 14,000 different places to be, in about twenty seconds on a laptop.</p>
+
+<h2>When are two places the same?</h2>
+<p>If every pixel, every speed and every moment counted as different, it would never end. So places are lumped together: within four pixels across, on the same row, at about the same speed. On firm ground the time doesn’t matter. On a bar that’s about to vanish, it matters a lot, so there it counts too.</p>
+<figure class="code"><figcaption>A number for a place: two that share it are the same place (trimmed)</figcaption><pre tabindex="0" aria-label="Python code"><code><span class="c"># x, y, vx: 256ths of a pixel. t: the frame. sl: is he on a slide?</span>
+<span class="c"># on_bar, solid: is he on something that comes and goes? That doesn't?</span>
+PHASE = COLS * ROWS * 4 * 64
+
+<span class="l">def key</span>(x, y, vx, t, sl, on_bar, solid):
+    row = (y &gt;&gt; 8) + 24 &gt;&gt; 4                    <span class="c"># the row his feet are on</span>
+    speed = np.round(vx / 256).astype(int) + 3
+    when = np.where(on_bar &amp; ~solid, t % 192 // 16 + 1, 0)
+    return ((x &gt;&gt; 10) * ROWS + row) * 64 + speed + sl * 16 + when * PHASE</code></pre></figure>
+<p>Lumping can’t make it say yes by mistake. Each place is kept with the exact numbers of the run that first got there, and the next jump starts from those. Everything it calls reached was really reached, by real key presses. It could still miss something a clever player would find, so it can say no when the answer is yes. That’s the right way round.</p>
+
+<h2>Getting in is half of it</h2>
+<p>It also keeps every step between places, and walks them backwards from the lever. Any place that isn’t on some way to the lever is a trap: a hole you can drop into and never leave. The build fails and prints where it is.</p>
+<figure class="code"><figcaption>Every place he can get into and never out of</figcaption><pre tabindex="0" aria-label="Python code"><code><span class="c"># graph: place -&gt; the places one go takes him to.</span>
+<span class="c"># known: every place found. goals: the ones by the lever.</span>
+<span class="l">def cannot_leave</span>(graph, known, goals):
+    back = {}
+    for p, e in graph.items():
+        for q in e:
+            back.setdefault(q, []).append(p)
+    ok, todo = set(goals), list(goals)
+    while todo:
+        for p in back.get(todo.pop(), ()):
+            if p not in ok:
+                ok.add(p); todo.append(p)
+    return sorted({where(k) for k in known - ok})     <span class="c"># (their columns and rows)</span></code></pre></figure>
+
+<h2>Two pairs of hands</h2>
+<p>A level that needs a perfect jump can be finished, and nobody will thank you for it. So it’s all done twice. Once as he is, and once with careful hands: 8% less height, 15% less speed, and no bell drop at all. The lever, the cages and the way home have to be in reach of both.</p>
+<p>Then the race home, from the lever to the start, both ways again.</p>
+
+<h2>And once to make sure it can’t</h2>
+<p>Whistling Ridge gets one extra run with the wind switched off. That one has to <b>fail</b>. If you could reach the lever without the wind, the wind would only be weather.</p>
+<div class="wide row">
+<a class="shot" href="../../shots/reach-wind.png" data-caption="With the wind: over the gap, and on."><img src="../../shots/reach-wind.png" width="1408" height="576" loading="lazy" alt="A cliff, a wide gap and a far ledge with standing stones. Everything he can reach is painted, on both sides of the gap"><span>With the wind: over the gap, and on.</span></a>
+<a class="shot" href="../../shots/reach-calm.png" data-caption="Without: he falls short every time."><img src="../../shots/reach-calm.png" width="1408" height="576" loading="lazy" alt="The same cliff and gap. Paint covers the near side and stops just short of the far ledge, which is still in red chalk"><span>Without: he falls short every time.</span></a>
+</div>
+
+<h2>What it doesn’t know</h2>
+<p>It has never met an enemy. A few simple rules keep them away from tuning forks and landing places instead, and the build checks those too. It has no idea whether a level is any fun. And it proves the rules, not the program: the assembly could still have a bug in it.</p>
+<p>For that there’s a second player. The bot lives inside a test build of the game and presses the keys a person has. It frees all three, pulls the lever and runs home, on all three levels, in an emulator. The video on this site is the bot playing.</p>
+
+<h2>If you try it</h2>
+<ul>
+<li><b>Use the game’s whole numbers,</b> shifts and all. Fractions drift, and a jump that just makes it is exactly where that shows.</li>
+<li><b>Do many at once.</b> Ours moves tens of thousands of jumps on together with numpy. One at a time in Python would take all day.</li>
+<li><b>Skip it when nothing changed.</b> We keep a copy of the layout and the rules it last passed with. If they’re the same, there’s nothing to prove.</li>
+<li><b>Give waiting its own moves.</b> With things that come and go, standing still for a beat is a move, and it’s easy to forget.</li>
+</ul>
+<div class="facts"><p><b>Checked against:</b> the bot’s runs in JNEXT at 50 and 60 Hz, home on all three levels, and playing it in CSpect. <b>Not yet on a real Next.</b></p></div>
+
+<div class="facts"><p><b>Yours to use.</b> The code on this page is under the MIT licence: copyright 2026 mikeynma, use it, change it, share it, keep this notice. The game itself, its art, music and words are all rights reserved.</p></div>
+<p>Next: <a href="../pencil-to-paint/">Pencil to paint</a>, <a href="../wind/">Wind you can see coming</a>, or <a href="../../">back to the game</a>.</p>
+</div>
+</main>
+<div class="ground" aria-hidden="true"><img src="../../img/hero.png" width="64" height="64" alt=""></div>
+<footer class="foot"><div class="wrap"><p>QUAVER is a game in the making for the ZX Spectrum Next. <a href="https://mikeynma.github.io/">More games for the Next</a>.</p></div></footer>
+<dialog class="lightbox" aria-label="Picture">
+  <figure><img alt=""><figcaption></figcaption></figure>
+  <button class="lb-prev" type="button" aria-label="Previous picture">&lsaquo;</button>
+  <button class="lb-next" type="button" aria-label="Next picture">&rsaquo;</button>
+  <button class="lb-close" type="button" aria-label="Close" autofocus>&times;</button>
+</dialog>
+<script src="../../site.js"></script>
+</body>
+</html>
