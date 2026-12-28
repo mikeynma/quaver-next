@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A tide that draws nothing: how Quaver was made</title>
+<meta name="description" content="A sea that rises and falls across the screen on the ZX Spectrum Next, over a painted world, its far country and its sprites, without drawing a pixel. Two palettes, three small tables and the Copper. With the Z80N code.">
+<meta property="og:title" content="A tide that draws nothing: how Quaver was made">
+<meta property="og:description" content="A sea that rises and falls across the screen on the ZX Spectrum Next, over a painted world, its far country and its sprites, without drawing a pixel. Two palettes, three small tables and the Copper. With the Z80N code.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://mikeynma.github.io/quaver-next/made/tide/">
+<meta property="og:image" content="https://mikeynma.github.io/quaver-next/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="canonical" href="https://mikeynma.github.io/quaver-next/made/tide/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://mikeynma.github.io/quaver-next/share.png">
+<meta name="theme-color" content="#ffffdb">
+<link rel="icon" href="../../favicon-32.png" type="image/png">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="preload" href="../../fonts/quaver.woff2" as="font" type="font/woff2" crossorigin>
+<script>document.documentElement.classList.add('js')</script>
+<link rel="stylesheet" href="../../site.css">
+<script src="/count.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<div class="hubbar"><div class="wrap"><a href="https://mikeynma.github.io/next/">&larr; All ZX Spectrum Next games and demos</a></div></div>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../../"><img src="../../favicon-32.png" width="32" height="32" alt=""><span>Quaver</span></a>
+    <nav aria-label="Pages"><a href="../../#play">The game</a><a href="../../#made">How it’s made</a><a href="../../#changes">News</a></nav>
+  </div>
+</header>
+<main id="main" class="article">
+<div class="wrap">
+<a class="back" href="../../#made">&lsaquo; How this was made</a>
+
+<h1>A tide that draws nothing</h1>
+<p class="lead">At Salt Quay the sea comes in over the bottom half of the screen and goes out again, every four bars of the tune. Everything under it turns blue: the stone, the piers, the hills behind, and Quaver himself, up to exactly where he’s wet. Not one tile is redrawn.</p>
+
+<div class="wide row">
+<a class="shot" href="../../shots/tide-1.png" data-caption="Low water."><img src="../../shots/tide-1.png" width="640" height="512" loading="lazy" alt="A wooden pier on tall piles at low water, Quaver bobbing far below it beside the weed on the sea bed"><span>Low water.</span></a>
+<a class="shot" href="../../shots/tide-2.png" data-caption="Coming in: it’s at the wave, and blue below."><img src="../../shots/tide-2.png" width="640" height="512" loading="lazy" alt="The same pier with the water half way up its piles, everything below the wave tinted blue, and Quaver riding up on it"><span>Coming in.</span></a>
+<a class="shot" href="../../shots/tide-3.png" data-caption="High water, just under the planks."><img src="../../shots/tide-3.png" width="640" height="512" loading="lazy" alt="The same pier, the water now just under its planks and Quaver level with them"><span>High water.</span></a>
+</div>
+
+<h2>The same picture, twice</h2>
+<p>On the Next, each layer has two palettes, and a register says which one is showing. The Copper can write to that register at any line of the screen. So we keep the level’s colours in the first palette and the same colours <b>seen through water</b> in the second. At the water’s line, the Copper changes over.</p>
+<p>That’s all the sea is. To move it, we change one number in the Copper’s list. A row of white wave sprites sits on the join, so you never see how straight it is.</p>
+<p>It has to happen on every layer at once. The painted level is Layer 2, the far country is the tilemap, and he’s a sprite. Leave one out and you’d see it straight away: a dry pair of boots walking about under the sea.</p>
+
+<h2>What water does to a colour</h2>
+<p>Red goes first. Look down through a few feet of sea and the reds are nearly gone, the greens are a little darker, and the blues are better than ever. The Next’s colours have eight levels each of red, green and blue, so “water” is three tables of eight numbers. Look each part up, put the colour back together, done.</p>
+<figure class="code"><figcaption>Colours, seen through water, into the second palette (from the game, trimmed to stand alone)</figcaption><pre tabindex="0" aria-label="Z80N code"><code><span class="c">; HL = colours as the palette has them: RRRGGGBB, then the third bit of blue</span>
+<span class="c">; B = high byte of the table (it sits on a 256-byte line). IXL = how many.</span>
+<span class="c">; Before: $43 says which palette, $40 which colour is first.</span>
+<span class="c">; Clobbers AF, C, DE, HL, IXL.</span>
+<span class="l">wet:</span>
+    ld a, (hl)
+    inc hl
+    ld d, a
+    rlca                        <span class="c">; red: 0 to 7</span>
+    rlca
+    rlca
+    and 7
+    ld c, a
+    ld a, (bc)                  <span class="c">; what is left of it, already in its place</span>
+    ld e, a
+    ld a, d
+    rrca                        <span class="c">; green</span>
+    rrca
+    and 7
+    or 8                        <span class="c">; (the table's second eight)</span>
+    ld c, a
+    ld a, (bc)
+    or e
+    ld e, a
+    ld a, (hl)                  <span class="c">; blue: its third bit is in the second byte</span>
+    inc hl
+    rra
+    ld a, d
+    rla
+    and 7
+    or 16                       <span class="c">; (and the third eight)</span>
+    ld c, a
+    ld a, (bc)
+    ld d, a
+    srl a
+    or e
+    nextreg $44, a              <span class="c">; RRRGGGBB</span>
+    ld a, d
+    and 1
+    nextreg $44, a              <span class="c">; and the last bit of blue</span>
+    dec ixl
+    jr nz, wet
+    ret
+
+    ALIGN 256
+<span class="l">sea:</span>
+    DB 0 &lt;&lt; 5, 0 &lt;&lt; 5, 1 &lt;&lt; 5, 1 &lt;&lt; 5, 1 &lt;&lt; 5, 2 &lt;&lt; 5, 2 &lt;&lt; 5, 3 &lt;&lt; 5    <span class="c">; red: most of it lost</span>
+    DB 1 &lt;&lt; 2, 2 &lt;&lt; 2, 2 &lt;&lt; 2, 3 &lt;&lt; 2, 4 &lt;&lt; 2, 5 &lt;&lt; 2, 5 &lt;&lt; 2, 6 &lt;&lt; 2    <span class="c">; green: a little</span>
+    DB 3, 3, 4, 4, 5, 6, 6, 7                                          <span class="c">; blue: more than there was</span></code></pre></figure>
+<p>There’s a second table for before anyone is free, when the world is pencil on cream paper. It takes less away, so the paper still looks like paper with a thin blue wash over it.</p>
+
+<h2>What it cost us</h2>
+<p>We’d already spent those second palettes. When a drum or a harp is freed, its colours open out from the cage, and that’s the <a href="../pencil-to-paint/">same trick</a>: old colours in one palette, new ones in the other, and the Copper between them. At the harbour the second palette is full of sea.</p>
+<p>So here the new colours arrive a few at a time instead: eight of the painting’s, eight of the far country’s, dry and wet together, for 32 frames. It looks like paint soaking in.</p>
+
+<h2>Keeping time</h2>
+<p>The water isn’t on a timer. It asks the tune where it is: which bar, and how far through. From that it works out where it ought to be, and moves two lines towards it. It’s timed backwards, so that it arrives <b>on</b> the beat.</p>
+<p>Because it only ever asks the tune, it can’t drift. Pause, and the sea waits. While a jingle plays, the sea waits for that too.</p>
+
+<h2>If you try it</h2>
+<ul>
+<li><b>Ring first.</b> A sea that turns without warning is a trap. Ours rings a ship’s bell about a second and a half ahead.</li>
+<li><b>Don’t let anyone drown.</b> There’s no breath to run out of. The tide is already one clock to watch, and one is enough.</li>
+<li><b>Let the danger sleep.</b> The crabs only wake in the water, so low tide is the time to look around.</li>
+<li><b>Check every tide.</b> A place you can reach at high water may be out of reach four seconds later. The program that <a href="../can-it-be-finished/">proves a level can be finished</a> now tries it from twelve different moments of the tide. For this level that takes 13 minutes, so it only runs when the level has changed.</li>
+</ul>
+<div class="facts"><p><b>Checked in:</b> JNEXT at 50 and 60 Hz, MAME as a 1MB Next, and CSpect. <b>Not yet on a real Next.</b></p></div>
+
+<div class="facts"><p><b>Yours to use.</b> The code on this page is under the MIT licence: copyright 2026 mikeynma, use it, change it, share it, keep this notice. The game itself, its art, music and words are all rights reserved.</p></div>
+<p>Next: <a href="../pencil-to-paint/">Pencil to paint</a>, <a href="../wind/">Wind you can see coming</a>, <a href="../can-it-be-finished/">Can it be finished?</a>, or <a href="../../">back to the game</a>.</p>
+</div>
+</main>
+<div class="ground" aria-hidden="true"><img src="../../img/hero.png" width="64" height="64" alt=""></div>
+<footer class="foot"><div class="wrap"><p><span class="feedback">Found a bug, or want to tell us what you think? <a href="&#109;&#97;&#105;&#108;&#116;&#111;&#58;&#109;&#105;&#107;&#101;&#121;&#110;&#109;&#97;&#64;&#103;&#109;&#97;&#105;&#108;&#46;&#99;&#111;&#109;?subject=QUAVER%20for%20the%20Next%20feedback">Email &#109;&#105;&#107;&#101;&#121;&#110;&#109;&#97;&#64;&#103;&#109;&#97;&#105;&#108;&#46;&#99;&#111;&#109;</a></span><br>QUAVER is a game in the making for the ZX Spectrum Next. <a href="https://mikeynma.github.io/">More games for the Next</a>.</p></div></footer>
+<dialog class="lightbox" aria-label="Picture">
+  <figure><img alt=""><figcaption></figcaption></figure>
+  <button class="lb-prev" type="button" aria-label="Previous picture">&lsaquo;</button>
+  <button class="lb-next" type="button" aria-label="Next picture">&rsaquo;</button>
+  <button class="lb-close" type="button" aria-label="Close" autofocus>&times;</button>
+</dialog>
+<script src="../../site.js"></script>
+</body>
+</html>

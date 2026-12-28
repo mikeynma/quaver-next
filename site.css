@@ -101,6 +101,7 @@ figcaption, .shot span, small { font-size: 1rem; }
 .hollow { --paper: #000049; --ink: #dbdbff; --paint: #ff9249; --lead: #dbdbff; --pencil: #b6b6db; background: var(--paper); color: var(--ink); }
 .hollow :focus-visible { outline-color: var(--gold); }
 .ridge { --paper: #b6dbdb; --paint: #2424b6; --lead: #922400; background: var(--paper); }
+.quay { --paint: var(--blue); }
 .hollow .shot img, .hollow .pair { border-color: #6d6db6; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
 .js .pair { display: block; position: relative; border: 3px solid var(--ink); border-radius: .3rem; overflow: hidden; }
