@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A lighthouse in ten colours: how Quaver was made</title>
+<meta name="description" content="A lighthouse beam that sweeps the whole sky on the ZX Spectrum Next without drawing a pixel, and platforms that are only there while it lights them. Ten palette entries and a few lines of Z80N code.">
+<meta property="og:title" content="A lighthouse in ten colours: how Quaver was made">
+<meta property="og:description" content="A lighthouse beam that sweeps the whole sky on the ZX Spectrum Next without drawing a pixel, and platforms that are only there while it lights them. Ten palette entries and a few lines of Z80N code.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://mikeynma.github.io/quaver-next/made/lighthouse/">
+<meta property="og:image" content="https://mikeynma.github.io/quaver-next/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="canonical" href="https://mikeynma.github.io/quaver-next/made/lighthouse/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://mikeynma.github.io/quaver-next/share.png">
+<meta name="theme-color" content="#ffffdb">
+<link rel="icon" href="../../favicon-32.png" type="image/png">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="preload" href="../../fonts/quaver.woff2" as="font" type="font/woff2" crossorigin>
+<script>document.documentElement.classList.add('js')</script>
+<link rel="stylesheet" href="../../site.css">
+<script src="/count.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<div class="hubbar"><div class="wrap"><a href="https://mikeynma.github.io/next/">&larr; All ZX Spectrum Next games and demos</a></div></div>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../../"><img src="../../favicon-32.png" width="32" height="32" alt=""><span>Quaver</span></a>
+    <nav aria-label="Pages"><a href="../../#play">The game</a><a href="../../#made">How it’s made</a><a href="../../#changes">News</a></nav>
+  </div>
+</header>
+<main id="main" class="article">
+<div class="wrap">
+<a class="back" href="../../#made">&lsaquo; How this was made</a>
+
+<h1>A lighthouse in ten colours</h1>
+<p class="lead">Out at sea from Stormlight Point there’s a lighthouse. It turns once every two bars, its beam goes right across the sky, and half the footholds in the level are only there while it’s on them. The beam is ten colours in a palette. Nothing is drawn, and no sprite is used.</p>
+
+<div class="wide row">
+<a class="shot" href="../../shots/light-1.png" data-caption="He goes when it comes."><img src="../../shots/light-1.png" width="640" height="512" loading="lazy" alt="A lighthouse on the horizon, its yellow beam pointing up and left through dark clouds. Quaver is in the air between two lit footholds"><span>He goes when it comes.</span></a>
+<a class="shot" href="../../shots/light-2.png" data-caption="A second later there are more, further on."><img src="../../shots/light-2.png" width="640" height="512" loading="lazy" alt="The beam is now nearly upright, and two more footholds are lit further to the right"><span>There are more, further on.</span></a>
+<a class="shot" href="../../shots/light-3.png" data-caption="And it draws ahead of him."><img src="../../shots/light-3.png" width="640" height="512" loading="lazy" alt="The beam points straight up and starts to lean right. Quaver has reached a wooden sea-mark with a cage on it"><span>And it draws ahead of him.</span></a>
+</div>
+
+<h2>Ten slices of sky</h2>
+<p>The sky at the back is a tilemap, painted once. Between the clouds it’s cut into ten wedges, like slices of a pie with the lamp in the middle. Every slice is the same blue, but each has a palette entry to itself.</p>
+<p>So to shine a light at one of them, we change its entry. The nearest slice to the beam is brightest, the ones on either side are dimmer, and the rest are plain sky. As the beam comes round, the brightness is handed on from slice to slice. The glitter on the sea is two more. So a whole sky of moving light is a dozen colours at the very most, and usually three or four.</p>
+<p>The clouds stay in front of it, because they were never part of a slice.</p>
+
+<h2>The sky is only as wide as the screen</h2>
+<p>We got this wrong the first time. The sky picture is 320 pixels wide and it wraps round, so the lamp can sit near the right-hand edge. Light up a wide slice to the right of it, and the end of that slice comes in again on the left, a bright patch of nothing on the wrong side of the sky.</p>
+<p>Now each half of the pie is only as bright as there’s room for. If the lamp is close to an edge, that side stays dark. You read it as the beam pointing away from you.</p>
+
+<h2>What the light finds is there</h2>
+<p>The level has a grid that says what’s solid. The light doesn’t need a rule of its own: when it comes to a foothold, two cells of the grid change from “not there” to “there”, and when it goes they change back. Running, landing and falling only ever look at the grid, so we didn’t touch them.</p>
+<p>The question is asked for every foothold on the screen, 50 times a second, so it had better be short. The light takes six frames to cross a column, and comes round every 32 columns:</p>
+<figure class="code"><figcaption>Is the light on this column? (from the game, trimmed to stand alone)</figcaption><pre tabindex="0" aria-label="Z80N code"><code><span class="c">; A = the column. (turn) = where the light is in its round, 0 to 191,</span>
+<span class="c">; worked out from the tune. Returns carry if the light is on it,</span>
+<span class="c">; and A = how many frames since it came. Clobbers DE, HL.</span>
+<span class="l">lit:</span>
+    and 31                      <span class="c">; it comes round every 32 columns</span>
+    ld d, a
+    ld e, 6                     <span class="c">; frames a column</span>
+    mul d, e                    <span class="c">; E = when it gets there: 0 to 186</span>
+    ld hl, turn
+    ld a, (hl)
+    sub e
+    jr nc, .since
+    add a, 192                  <span class="c">; (that was last time round)</span>
+<span class="l">.since:</span>
+    cp 96                       <span class="c">; it stays for half a turn</span>
+    ret
+
+<span class="l">turn:</span>  DB 0</code></pre></figure>
+<p>A foothold flickers for its last third of a second, so you know to leave.</p>
+
+<h2>Run with it</h2>
+<p>He runs a column in eight frames. The light does it in six. If it were slower than him, he’d catch it up and have to stand about. If it were much faster, he’d get one jump. At six you go when it arrives, and it draws ahead of you slowly while you’re jumping.</p>
+<p>On the race home the lighthouse turns the other way, and sees him back. The tune is quicker then, so the light is too, and at first the footholds went out sooner than anyone could use them. They’re lit for more beats now, which comes to the same time in seconds.</p>
+
+<h2>Two ways to test it</h2>
+<p>Whenever a level changes, a program <a href="../can-it-be-finished/">looks for a way through it</a>. Here it knows when each foothold is lit. Then it looks again with the light switched off, and <b>that</b> time it has to fail. If it can still get to the end, the light isn’t doing anything.</p>
+<p>It isn’t enough on its own. The program was happy with jumps that needed the right 50th of a second, over and over. A simple robot player, which only knows how to wait for the light and go, kept falling in the sea at those. We moved the footholds until it stopped.</p>
+
+<h2>If you try it</h2>
+<ul>
+<li><b>Show where the light is, all the time.</b> The way ahead is off the screen for some of its round. The beam in the sky tells you when it’s coming.</li>
+<li><b>Leave a mark where the foothold was.</b> Ours is a line of dots. Nobody should have to remember where the floor is.</li>
+<li><b>Make a miss cheap.</b> There’s only sea underneath, and steps to get back out.</li>
+<li><b>Take the time from the tune.</b> Then it can’t drift from the beat, and it stops when you pause.</li>
+</ul>
+<div class="facts"><p><b>Checked in:</b> JNEXT at 50 and 60 Hz, MAME as a 1MB Next, and CSpect. <b>Not yet on a real Next.</b></p></div>
+
+<div class="facts"><p><b>Yours to use.</b> The code on this page is under the MIT licence: copyright 2026 mikeynma, use it, change it, share it, keep this notice. The game itself, its art, music and words are all rights reserved.</p></div>
+<p>Next: <a href="../tide/">A tide that draws nothing</a>, <a href="../pencil-to-paint/">Pencil to paint</a>, <a href="../wind/">Wind you can see coming</a>, <a href="../can-it-be-finished/">Can it be finished?</a>, or <a href="../../">back to the game</a>.</p>
+</div>
+</main>
+<div class="ground" aria-hidden="true"><img src="../../img/hero.png" width="64" height="64" alt=""></div>
+<footer class="foot"><div class="wrap"><p><span class="feedback">Found a bug, or want to tell us what you think? <a href="&#109;&#97;&#105;&#108;&#116;&#111;&#58;&#109;&#105;&#107;&#101;&#121;&#110;&#109;&#97;&#64;&#103;&#109;&#97;&#105;&#108;&#46;&#99;&#111;&#109;?subject=QUAVER%20for%20the%20Next%20feedback">Email &#109;&#105;&#107;&#101;&#121;&#110;&#109;&#97;&#64;&#103;&#109;&#97;&#105;&#108;&#46;&#99;&#111;&#109;</a></span><br>QUAVER is a game in the making for the ZX Spectrum Next. <a href="https://mikeynma.github.io/">More games for the Next</a>.</p></div></footer>
+<dialog class="lightbox" aria-label="Picture">
+  <figure><img alt=""><figcaption></figcaption></figure>
+  <button class="lb-prev" type="button" aria-label="Previous picture">&lsaquo;</button>
+  <button class="lb-next" type="button" aria-label="Next picture">&rsaquo;</button>
+  <button class="lb-close" type="button" aria-label="Close" autofocus>&times;</button>
+</dialog>
+<script src="../../site.js"></script>
+</body>
+</html>
