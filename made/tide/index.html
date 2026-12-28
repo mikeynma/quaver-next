@@ -107,6 +107,15 @@
 <p>We’d already spent those second palettes. When a drum or a harp is freed, its colours open out from the cage, and that’s the <a href="../pencil-to-paint/">same trick</a>: old colours in one palette, new ones in the other, and the Copper between them. At the harbour the second palette is full of sea.</p>
 <p>So here the new colours arrive a few at a time instead: eight of the painting’s, eight of the far country’s, dry and wet together, for 32 frames. It looks like paint soaking in.</p>
 
+<h2>The same table as a lamp</h2>
+<p>Lantern Cove is the same harbour at night, and the same code. Only the table is different. The sea at Salt Quay takes light away; this one gives it. Black goes to a deep blue and dark violet rock to a bright one, so the caves light up from below as the tide comes in, and go dark again behind it.</p>
+<figure class="code"><figcaption>A sea that is a light (from the game)</figcaption><pre tabindex="0" aria-label="Z80N code"><code>    ALIGN 256
+<span class="l">glow:</span>
+    DB 0 &lt;&lt; 5, 0 &lt;&lt; 5, 1 &lt;&lt; 5, 2 &lt;&lt; 5, 3 &lt;&lt; 5, 4 &lt;&lt; 5, 5 &lt;&lt; 5, 6 &lt;&lt; 5    <span class="c">; red: nearly all of it kept</span>
+    DB 1 &lt;&lt; 2, 3 &lt;&lt; 2, 4 &lt;&lt; 2, 5 &lt;&lt; 2, 6 &lt;&lt; 2, 6 &lt;&lt; 2, 7 &lt;&lt; 2, 7 &lt;&lt; 2    <span class="c">; green: the dark ones lifted most</span>
+    DB 2, 4, 5, 6, 6, 7, 7, 7                                          <span class="c">; blue: more still</span></code></pre></figure>
+<p>Lift the dark end and leave the bright end where it is. If every step goes up by the same amount, the drawing goes flat.</p>
+
 <h2>Keeping time</h2>
 <p>The water isn’t on a timer. It asks the tune where it is: which bar, and how far through. From that it works out where it ought to be, and moves two lines towards it. It’s timed backwards, so that it arrives <b>on</b> the beat.</p>
 <p>Because it only ever asks the tune, it can’t drift. Pause, and the sea waits. While a jingle plays, the sea waits for that too.</p>
